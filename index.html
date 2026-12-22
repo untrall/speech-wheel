@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>抽签转盘</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f0f2fa;
+      color: #1a1a2e;
+      min-height: 100vh;
+      padding: 32px 16px 48px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.6rem;
+      font-weight: 900;
+      margin-bottom: 28px;
+    }
+
+    /* ── Vertical single-column layout ── */
+    .page {
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    /* ── Wheel section ── */
+    .wheel-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      width: 100%;
+    }
+
+    .wheel-wrap {
+      position: relative;
+      display: inline-block;
+    }
+
+    /* Pointer arrow pointing DOWN toward the wheel */
+    .pointer {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 3;
+      width: 0; height: 0;
+      border-left: 15px solid transparent;
+      border-right: 15px solid transparent;
+      border-top: 30px solid #6c63ff;
+      filter: drop-shadow(0 4px 8px rgba(108,99,255,0.5));
+    }
+
+    canvas {
+      border-radius: 50%;
+      display: block;
+      box-shadow: 0 8px 36px rgba(0,0,0,0.18);
+    }
+
+    .hub {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      background: #fff;
+      border: 4px solid #e0deff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+      pointer-events: none;
+      z-index: 2;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    }
+
+    #spinBtn {
+      background: #6c63ff;
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 15px 56px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      box-shadow: 0 4px 18px rgba(108,99,255,0.38);
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    #spinBtn:hover:not(:disabled) { transform: scale(1.05); }
+    #spinBtn:active:not(:disabled) { transform: scale(0.97); }
+    #spinBtn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* ── Card ── */
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+      width: 100%;
+    }
+
+    .card h2 {
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: #333;
+    }
+
+    textarea {
+      width: 100%;
+      background: #f8f9fb;
+      color: #1a1a2e;
+      border: 1px solid #dde1ea;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      outline: none;
+      font-family: inherit;
+      resize: vertical;
+      transition: border-color 0.2s;
+    }
+    textarea:focus { border-color: #6c63ff; }
+
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+
+    .btn-primary {
+      flex: 1; background: #6c63ff; color: #fff;
+      border: none; border-radius: 10px;
+      padding: 10px 0; font-size: 0.92rem; font-weight: 700;
+      cursor: pointer; transition: opacity 0.15s;
+    }
+    .btn-primary:hover { opacity: 0.88; }
+
+    .btn-sec {
+      background: #f0f0f5; color: #555;
+      border: 1px solid #dde1ea; border-radius: 10px;
+      padding: 10px 18px; font-size: 0.92rem; font-weight: 600;
+      cursor: pointer; transition: opacity 0.15s;
+    }
+    .btn-sec:hover { opacity: 0.75; }
+
+    #tagContainer {
+      display: flex; flex-wrap: wrap; gap: 7px;
+      margin-top: 12px; min-height: 24px;
+    }
+
+    .chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #ede9ff; border: 1px solid #c9beff;
+      border-radius: 999px; padding: 3px 10px 3px 13px;
+      font-size: 0.82rem; font-weight: 500; color: #3d35a0;
+    }
+    .chip button {
+      background: none; border: none; cursor: pointer;
+      color: #9490c8; font-size: 0.95rem; line-height: 1; padding: 0;
+    }
+    .chip button:hover { color: #3d35a0; }
+
+    #countLabel { font-size: 0.78rem; color: #888; margin-top: 7px; }
+
+    /* ── History ── */
+    #historySection { display: none; }
+
+    .history-header {
+      display: flex; justify-content: space-between;
+      align-items: center; margin-bottom: 10px;
+    }
+    .history-header h2 { margin-bottom: 0; }
+    .link-btn {
+      background: none; border: none; color: #aaa;
+      font-size: 0.78rem; cursor: pointer; text-decoration: underline;
+    }
+    #historyList {
+      display: flex; flex-direction: column; gap: 8px;
+      max-height: 220px; overflow-y: auto;
+    }
+    .history-row { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+    .hist-num {
+      background: #eee; border-radius: 50%;
+      width: 20px; height: 20px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.7rem; font-weight: 700; flex-shrink: 0; color: #444;
+    }
+    .hist-name { font-weight: 700; color: #1a1a2e; }
+    .hist-time { margin-left: auto; color: #aaa; font-size: 0.75rem; }
+
+    /* ── Winner overlay ── */
+    #overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 1000; display: none;
+      align-items: center; justify-content: center;
+    }
+    #winnerCard {
+      background: #fff; border: 3px solid #6c63ff;
+      border-radius: 24px; padding: 44px 48px; text-align: center;
+      animation: pop-in 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards;
+      max-width: 340px; width: 90%;
+      box-shadow: 0 20px 60px rgba(108,99,255,0.25);
+    }
+    .winner-emoji { font-size: 3rem; margin-bottom: 6px; }
+    .winner-label { font-size: 0.85rem; color: #888; margin-bottom: 10px; }
+    #winnerName {
+      font-size: 2.6rem; font-weight: 900; color: #6c63ff;
+      margin-bottom: 24px;
+      animation: winner-glow 1.2s ease-in-out infinite;
+    }
+    .close-btn {
+      background: #6c63ff; color: #fff; border: none;
+      border-radius: 999px; padding: 11px 36px;
+      font-size: 0.95rem; font-weight: 800; cursor: pointer;
+    }
+    .close-btn:hover { opacity: 0.88; }
+
+    .confetti-piece {
+      position: fixed; border-radius: 2px;
+      animation: confetti-fall linear forwards;
+      pointer-events: none; z-index: 9999;
+    }
+
+    @keyframes pop-in {
+      0%   { transform: scale(0.4) rotate(-6deg); opacity: 0; }
+      70%  { transform: scale(1.08) rotate(2deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes winner-glow {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.6; }
+    }
+    @keyframes confetti-fall {
+      0%   { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🎤 演讲抽签</h1>
+  <div class="card" style="max-width:480px;margin:0 auto 24px;font-size:1.15rem;line-height:1.9;font-weight:700;">
+    ① 在下面输入学生名字（每行一个）<br>
+    ② 点「添加到转盘」<br>
+    ③ 点「开始转动」，抽出演讲者
+    <div style="font-size:0.95rem;font-weight:400;color:#555;margin-top:6px;">名单和抽签记录会自动保存在这台手机上，关掉页面下次打开还在。这个链接可以收藏起来长期用。</div>
+  </div>
+
+  <div class="page">
+
+    <!-- Wheel -->
+    <div class="wheel-section">
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <canvas id="wheelCanvas"></canvas>
+        <div class="hub">✨</div>
+      </div>
+      <button id="spinBtn" onclick="spin()" disabled>开始转动</button>
+    </div>
+
+    <!-- Input -->
+    <div class="card">
+      <h2>学生名单（每行一个）</h2>
+      <textarea id="bulkInput" rows="6" placeholder="张三&#10;李四&#10;王五&#10;…"></textarea>
+      <div class="btn-row">
+        <button class="btn-primary" onclick="addBulk()">添加到转盘</button>
+        <button class="btn-sec" onclick="clearAll()">清空</button>
+      </div>
+      <div id="tagContainer"></div>
+      <div id="countLabel"></div>
+    </div>
+
+    <!-- History -->
+    <div class="card" id="historySection">
+      <div class="history-header">
+        <h2>抽签记录</h2>
+        <button class="link-btn" onclick="clearHistory()">清空</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+
+  </div>
+
+  <!-- Winner overlay -->
+  <div id="overlay" onclick="closeWinner()">
+    <div id="winnerCard" onclick="event.stopPropagation()">
+      <div class="winner-emoji">🏆</div>
+      <div class="winner-label">本次演讲者</div>
+      <div id="winnerName"></div>
+      <button class="close-btn" onclick="closeWinner()">再抽一次</button>
+    </div>
+  </div>
+
+<script>
+  const PALETTE = [
+    '#f97316','#3b82f6','#10b981','#ec4899',
+    '#8b5cf6','#f59e0b','#06b6d4','#ef4444',
+    '#84cc16','#a855f7','#14b8a6','#f43f5e',
+    '#0ea5e9','#d97706','#6366f1','#22c55e',
+  ];
+
+  let names = [];
+  let history = [];
+  try {
+    names = JSON.parse(localStorage.getItem('speechWheelNames') || '[]');
+    history = JSON.parse(localStorage.getItem('speechWheelHistory') || '[]');
+  } catch (e) { names = []; history = []; }
+  function saveState() {
+    try {
+      localStorage.setItem('speechWheelNames', JSON.stringify(names));
+      localStorage.setItem('speechWheelHistory', JSON.stringify(history));
+    } catch (e) {}
+  }
+  let isSpinning = false;
+  let currentAngle = 0;
+  let startAngle = 0, targetAngle = 0;
+  let startTime = null, spinDuration = 4500;
+  let winnerIdx = -1;
+
+  const canvas  = document.getElementById('wheelCanvas');
+  const ctx     = canvas.getContext('2d');
+  const spinBtn = document.getElementById('spinBtn');
+
+  // ── HiDPI / Retina fix ──────────────────────────────────────────────
+  // Determine canvas CSS size based on screen width (responsive)
+  const SIZE = Math.min(window.innerWidth - 48, 420);
+  const dpr  = window.devicePixelRatio || 1;
+
+  // Set the physical pixel dimensions (sharp on Retina)
+  canvas.width  = Math.round(SIZE * dpr);
+  canvas.height = Math.round(SIZE * dpr);
+  // Keep the CSS display size
+  canvas.style.width  = SIZE + 'px';
+  canvas.style.height = SIZE + 'px';
+  // Scale all draw calls so we work in CSS pixels
+  ctx.scale(dpr, dpr);
+
+  // ── Draw ─────────────────────────────────────────────────────────────
+  function drawWheel(angle) {
+    const cx = SIZE / 2, cy = SIZE / 2, R = cx - 4;
+
+    // Clear using CSS-pixel coords (ctx is already scaled by dpr)
+    ctx.clearRect(0, 0, SIZE, SIZE);
+
+    if (names.length === 0) {
+      ctx.fillStyle = '#bbb';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('请先添加学生名单', cx, cy);
+      return;
+    }
+
+    const n = names.length;
+    const slice = (2 * Math.PI) / n;
+
+    for (let i = 0; i < n; i++) {
+      const s = angle + i * slice;
+      const e = s + slice;
+
+      // Segment
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, R, s, e);
+      ctx.closePath();
+      ctx.fillStyle = PALETTE[i % PALETTE.length];
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Label — rotated along segment mid-angle
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(s + slice / 2);
+
+      const label   = names[i];
+      const display = label.length > 7 ? label.slice(0, 7) + '…' : label;
+      ctx.translate(R * 0.60, 0);
+
+      // Font size scales with wheel size and name count
+      const basePx  = SIZE / 380;                          // scale factor vs reference 380
+      const rawSize = n <= 6 ? 17 : n <= 10 ? 15 : n <= 16 ? 13 : 11;
+      const fs      = Math.round(rawSize * basePx);
+
+      ctx.font         = `800 ${fs}px -apple-system, "PingFang SC", sans-serif`;
+      ctx.fillStyle    = '#fff';
+      ctx.textAlign    = 'center';
+      ctx.textBaseline = 'middle';
+      // Crisp shadow (no blur — blur causes fuzziness)
+      ctx.shadowColor  = 'rgba(0,0,0,0.6)';
+      ctx.shadowBlur   = 0;
+      ctx.shadowOffsetX = 1;
+      ctx.shadowOffsetY = 1;
+      ctx.fillText(display, 0, 0);
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.restore();
+    }
+
+    // Center hub circle
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, 2 * Math.PI);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.strokeStyle = '#e0deff';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+
+  // ── Spin ──────────────────────────────────────────────────────────────
+  function easeOut(t) { return 1 - Math.pow(1 - t, 4); }
+
+  function spin() {
+    if (isSpinning || names.length < 2) return;
+    isSpinning = true;
+    spinBtn.disabled = true;
+
+    winnerIdx = Math.floor(Math.random() * names.length);
+    const slice     = (2 * Math.PI) / names.length;
+    const targetSeg = -Math.PI / 2 - (winnerIdx * slice + slice / 2);
+    const extra     = ((targetSeg - currentAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+    const fullSpins = (5 + Math.floor(Math.random() * 4)) * 2 * Math.PI;
+
+    startAngle   = currentAngle;
+    targetAngle  = currentAngle + fullSpins + extra;
+    spinDuration = 4000 + Math.random() * 1500;
+    startTime    = null;
+    requestAnimationFrame(animateFrame);
+  }
+
+  function animateFrame(ts) {
+    if (!startTime) startTime = ts;
+    const t = Math.min((ts - startTime) / spinDuration, 1);
+    currentAngle = startAngle + (targetAngle - startAngle) * easeOut(t);
+    drawWheel(currentAngle);
+    if (t < 1) {
+      requestAnimationFrame(animateFrame);
+    } else {
+      currentAngle = targetAngle % (2 * Math.PI);
+      drawWheel(currentAngle);
+      isSpinning = false;
+      spinBtn.disabled = false;
+      setTimeout(() => showWinner(names[winnerIdx]), 300);
+    }
+  }
+
+  // ── Winner ────────────────────────────────────────────────────────────
+  function showWinner(name) {
+    document.getElementById('winnerName').textContent = name;
+    document.getElementById('overlay').style.display = 'flex';
+    launchConfetti();
+    history.unshift({ name, time: new Date().toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit',second:'2-digit'}) });
+    renderHistory();
+  }
+
+  function closeWinner() {
+    document.getElementById('overlay').style.display = 'none';
+  }
+
+  // ── Confetti ──────────────────────────────────────────────────────────
+  function launchConfetti() {
+    const colors = ['#f59e0b','#10b981','#3b82f6','#ec4899','#8b5cf6','#f97316','#06b6d4','#ef4444'];
+    for (let i = 0; i < 72; i++) {
+      const el = document.createElement('div');
+      el.className = 'confetti-piece';
+      el.style.left            = Math.random() * 100 + 'vw';
+      el.style.top             = '-12px';
+      el.style.width           = (7 + Math.random() * 9) + 'px';
+      el.style.height          = (7 + Math.random() * 9) + 'px';
+      el.style.background      = colors[i % colors.length];
+      el.style.borderRadius    = Math.random() > 0.5 ? '50%' : '2px';
+      el.style.animationDelay    = (Math.random() * 0.8) + 's';
+      el.style.animationDuration = (1.2 + Math.random() * 1.2) + 's';
+      document.body.appendChild(el);
+      el.addEventListener('animationend', () => el.remove());
+    }
+  }
+
+  // ── Name management ───────────────────────────────────────────────────
+  function addBulk() {
+    const ta = document.getElementById('bulkInput');
+    ta.value.split('\n').map(l => l.trim()).filter(Boolean).forEach(n => {
+      if (!names.includes(n)) names.push(n);
+    });
+    ta.value = '';
+    update();
+  }
+
+  function removeName(i) { names.splice(i, 1); update(); }
+  function clearAll()    { names = []; update(); }
+
+  function update() {
+    const tc = document.getElementById('tagContainer');
+    tc.innerHTML = '';
+    names.forEach((name, i) => {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.innerHTML = `${name} <button onclick="removeName(${i})">✕</button>`;
+      tc.appendChild(chip);
+    });
+    document.getElementById('countLabel').textContent = names.length ? `共 ${names.length} 人` : '';
+    spinBtn.disabled = names.length < 2;
+    document.getElementById('countLabel').textContent = names.length < 2
+      ? '转盘还是空的：先在下面添加至少 2 个学生名字'
+      : `共 ${names.length} 人，可以开始转动了`;
+    saveState();
+    currentAngle = 0;
+    drawWheel(currentAngle);
+  }
+
+  function renderHistory() {
+    saveState();
+    const sec = document.getElementById('historySection');
+    if (!history.length) { sec.style.display = 'none'; return; }
+    sec.style.display = 'block';
+    document.getElementById('historyList').innerHTML = history.map((h, i) => `
+      <div class="history-row">
+        <span class="hist-num">${history.length - i}</span>
+        <span class="hist-name">${h.name}</span>
+        <span class="hist-time">${h.time}</span>
+      </div>
+    `).join('');
+  }
+
+  function clearHistory() { history = []; renderHistory(); }
+
+  update();
+  renderHistory();
+</script>
+</body>
+</html>
